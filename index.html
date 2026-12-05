@@ -1,0 +1,1762 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>昨夜圆车杯 #1.5 · 计分台</title>
+<meta name="description" content="昨夜圆车杯 #1.5 团队赛 / 单人赛自动计分与排行榜，可离线使用、可分享。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f1117'/%3E%3Ctext x='32' y='45' font-size='34' text-anchor='middle' fill='%23e6b455'%3E%E5%9C%86%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#0a0b0f; --bg2:#0e1016; --panel:#151821; --panel2:#1b1f2a;
+    --line:#252a36; --line2:#333a4a;
+    --txt:#e9ebf2; --muted:#98a0b3; --dim:#6b7387;
+    --gold:#e6b455; --gold2:#f6d48c; --teal:#5fd0c5; --red:#ef7373; --blue:#7aa2f7;
+    --r:16px;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; min-height:100vh; color:var(--txt);
+    font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,-apple-system,"Segoe UI",sans-serif;
+    font-size:14px; line-height:1.6;
+    background:
+      radial-gradient(900px 520px at 10% -12%,rgba(230,180,85,.10),transparent 62%),
+      radial-gradient(820px 520px at 92% -4%,rgba(95,208,197,.07),transparent 58%),
+      linear-gradient(180deg,#0b0c11,#090a0e 55%,#0b0c11);
+    background-attachment:fixed;
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3,h4,p,ol,ul{margin:0}
+  button{font-family:inherit}
+  [hidden]{display:none!important}
+  ::selection{background:rgba(230,180,85,.3)}
+
+  /* ---------- top bar ---------- */
+  .topbar{
+    position:sticky; top:0; z-index:40;
+    display:flex; align-items:center; gap:18px;
+    padding:12px clamp(14px,4vw,40px);
+    background:rgba(10,11,15,.82); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);
+    border-bottom:1px solid var(--line);
+  }
+  .brand{margin-right:auto; min-width:0}
+  .brand h1{font-size:18px; font-weight:800; letter-spacing:.02em; white-space:nowrap}
+  .brand h1 em{font-style:normal; color:var(--gold); font-weight:800}
+  .brand p{font-size:11.5px; color:var(--dim); letter-spacing:.16em; margin-top:1px}
+  .stats{display:flex; align-items:center; gap:10px; font-size:12.5px; color:var(--muted); white-space:nowrap}
+  .stats i{width:1px; height:14px; background:var(--line2)}
+  .stats b{color:var(--gold2); font-variant-numeric:tabular-nums}
+  .top-actions{display:flex; gap:8px}
+
+  .btn{
+    appearance:none; border:1px solid var(--line2); background:#161a23; color:var(--txt);
+    font-size:13px; font-weight:600; padding:8px 14px; border-radius:10px; cursor:pointer;
+    transition:transform .12s,border-color .15s,background .15s; white-space:nowrap;
+  }
+  .btn:hover{border-color:#4a5265; background:#1b202b}
+  .btn:active{transform:translateY(1px)}
+  .btn.primary{
+    background:linear-gradient(180deg,#f0c869,#d9a63c); color:#1b1305; border-color:transparent;
+    box-shadow:0 4px 16px rgba(230,180,85,.22);
+  }
+  .btn.primary:hover{filter:brightness(1.05)}
+  .btn.ghost{background:transparent}
+  .btn.danger{color:#ffb4b4; border-color:rgba(239,115,115,.35); background:rgba(239,115,115,.06)}
+  .btn.danger:hover{background:rgba(239,115,115,.12)}
+
+  /* ---------- tabs ---------- */
+  .tabs{
+    display:flex; gap:4px; width:100%; max-width:1440px; margin:0 auto;
+    padding:14px clamp(14px,4vw,40px) 0; overflow-x:auto; scrollbar-width:none;
+  }
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{
+    appearance:none; border:1px solid transparent; background:transparent; color:var(--muted);
+    font-size:14px; font-weight:600; padding:8px 16px; border-radius:10px; cursor:pointer; white-space:nowrap;
+    transition:.15s;
+  }
+  .tab:hover{color:var(--txt); background:#14171f}
+  .tab.active{color:var(--gold2); background:rgba(230,180,85,.1); border-color:rgba(230,180,85,.28)}
+
+  main{max-width:1440px; margin:0 auto; padding:18px clamp(14px,4vw,40px) 64px}
+  .tab-panel{animation:fade .22s ease}
+  @keyframes fade{from{opacity:0; transform:translateY(4px)}to{opacity:1; transform:none}}
+
+  /* ---------- score layout ---------- */
+  .score-layout{display:grid; grid-template-columns:minmax(0,1fr) 336px; gap:20px; align-items:start}
+  .col-head{display:flex; align-items:baseline; gap:12px; margin-bottom:12px}
+  .col-head h2{font-size:16px; font-weight:700}
+  .col-hint{font-size:12px; color:var(--dim)}
+
+  .teams{display:grid; gap:14px}
+  @media (min-width:1280px){ .teams{grid-template-columns:1fr 1fr} }
+
+  .teams-actions{display:flex; gap:10px; margin-top:14px; flex-wrap:wrap}
+
+  /* ---------- team card ---------- */
+  .card{
+    position:relative; background:linear-gradient(180deg,#171a23,#12151c);
+    border:1px solid var(--line); border-radius:var(--r); padding:14px 16px 10px;
+    box-shadow:0 14px 34px rgba(0,0,0,.28);
+  }
+  .card::before{
+    content:""; position:absolute; left:0; right:0; top:0; height:2px; border-radius:var(--r) var(--r) 0 0;
+    background:linear-gradient(90deg,var(--gold),rgba(230,180,85,0) 65%); opacity:.55;
+  }
+  .card-head{display:flex; align-items:center; gap:10px}
+  .badge{
+    flex:none; font-size:11px; font-weight:700; color:var(--dim); letter-spacing:.04em;
+    background:#0e1016; border:1px solid var(--line); border-radius:7px; padding:3px 7px;
+    font-variant-numeric:tabular-nums;
+  }
+  .name-input{
+    flex:1; min-width:0; background:transparent; border:0; border-bottom:1px dashed transparent;
+    color:var(--txt); font:inherit; font-size:16px; font-weight:700; padding:4px 2px; outline:none;
+    border-radius:0;
+  }
+  .name-input:hover{border-bottom-color:var(--line2)}
+  .name-input:focus{border-bottom-color:var(--gold)}
+  .total{display:flex; align-items:baseline; gap:3px; white-space:nowrap}
+  .total b{
+    font-size:27px; font-weight:800; color:var(--gold2); font-variant-numeric:tabular-nums;
+    letter-spacing:-.02em; line-height:1; text-shadow:0 0 24px rgba(230,180,85,.25);
+  }
+  .total span{font-size:11px; color:var(--dim)}
+  .icon-btn{
+    appearance:none; border:1px solid transparent; background:transparent; color:var(--dim);
+    width:26px; height:26px; border-radius:8px; cursor:pointer; font-size:13px; line-height:1; flex:none;
+  }
+  .icon-btn:hover{color:var(--txt); background:#20242f; border-color:var(--line2)}
+  .icon-btn[data-act="del"]:hover{color:var(--red); background:rgba(239,115,115,.1)}
+
+  .chips{display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 2px}
+  .chip{
+    font-size:11.5px; color:var(--muted); background:#0f1218; border:1px solid var(--line);
+    border-radius:999px; padding:2px 9px; white-space:nowrap;
+  }
+  .chip.gold{color:var(--gold2); border-color:rgba(230,180,85,.3); background:rgba(230,180,85,.07)}
+  .chip.teal{color:var(--teal); border-color:rgba(95,208,197,.28); background:rgba(95,208,197,.07)}
+  .chip.warn{color:#ffc98b; border-color:rgba(255,170,80,.3); background:rgba(255,170,80,.07)}
+
+  /* sections */
+  .sect{border-top:1px dashed var(--line); margin-top:8px}
+  .sect summary{
+    display:flex; align-items:center; gap:8px; cursor:pointer; list-style:none;
+    padding:9px 2px; font-size:13px; font-weight:600; color:#c6cbda; user-select:none;
+  }
+  .sect summary::-webkit-details-marker{display:none}
+  .sect summary::before{
+    content:"+"; width:16px; height:16px; flex:none; display:grid; place-items:center;
+    border:1px solid var(--line2); border-radius:5px; font-size:12px; color:var(--dim); line-height:1;
+  }
+  .sect[open] summary::before{content:"−"; color:var(--gold); border-color:rgba(230,180,85,.4)}
+  .sect summary:hover{color:var(--txt)}
+  .sect-pt{
+    margin-left:auto; font-size:12.5px; font-weight:700; color:var(--gold);
+    font-variant-numeric:tabular-nums;
+  }
+  .sect-body{display:flex; flex-direction:column; gap:11px; padding:2px 2px 12px}
+
+  .field-label{font-size:12.5px; color:var(--muted); display:block}
+  .field-label em{font-style:normal; color:var(--dim); font-size:11.5px; margin-left:4px}
+  .field-row{display:flex; align-items:center; justify-content:space-between; gap:14px}
+  .field-row .field-label{flex:1; min-width:0}
+  .field-col{display:flex; flex-direction:column; gap:7px; align-items:flex-start}
+  .field-col .seg{align-self:stretch}
+  .field-col .seg button{flex:1}
+
+  input[type="text"],input[type="number"]{
+    background:#0d1016; border:1px solid var(--line); color:var(--txt); border-radius:9px;
+    padding:7px 10px; font:inherit; font-size:13.5px; outline:none; transition:.15s;
+    font-variant-numeric:tabular-nums;
+  }
+  input[type="text"]:hover,input[type="number"]:hover{border-color:#3b4354}
+  input[type="text"]:focus,input[type="number"]:focus{border-color:var(--gold); box-shadow:0 0 0 3px rgba(230,180,85,.12)}
+  input.num{width:82px; text-align:right}
+  input.num.wide{width:120px}
+  input.time{width:118px; text-align:center; letter-spacing:.04em}
+  input::placeholder{color:#525a6c}
+  select.sel{
+    background:#0d1016; border:1px solid var(--line); color:var(--txt); border-radius:9px;
+    padding:7px 28px 7px 10px; font:inherit; font-size:13px; outline:none; cursor:pointer;
+    appearance:none; -webkit-appearance:none;
+    background-image:linear-gradient(45deg,transparent 50%,#7d8598 50%),linear-gradient(135deg,#7d8598 50%,transparent 50%);
+    background-position:calc(100% - 15px) 51%,calc(100% - 10px) 51%;
+    background-size:5px 5px,5px 5px; background-repeat:no-repeat;
+  }
+  select.sel:hover{border-color:#3b4354}
+  select.sel:focus{border-color:var(--gold); box-shadow:0 0 0 3px rgba(230,180,85,.12)}
+  .solo-fields{display:flex; flex-direction:column; gap:11px; padding-top:2px}
+
+  .seg{
+    display:inline-flex; gap:2px; padding:3px; background:#0c0e14;
+    border:1px solid var(--line); border-radius:10px; flex-wrap:wrap;
+  }
+  .seg button{
+    appearance:none; border:0; background:transparent; color:var(--muted); cursor:pointer;
+    font-size:12.5px; font-weight:600; padding:5px 10px; border-radius:7px; transition:.14s; white-space:nowrap;
+  }
+  .seg button:hover{background:#1a1e28; color:var(--txt)}
+  .seg button.active{
+    background:linear-gradient(180deg,#f0c869,#d9a63c); color:#1b1305;
+    box-shadow:0 2px 10px rgba(230,180,85,.22);
+  }
+  .seg.mini button{padding:4px 8px; font-size:11.5px}
+
+  .switch-row{display:flex; align-items:center; gap:10px; font-size:13px; color:#cfd4e2; cursor:pointer}
+  .switch-row em{font-style:normal; color:var(--gold); font-weight:700; margin-left:4px; font-size:12px}
+  .card[data-status="dead"] .f-time{display:none}
+  .card:not([data-status="dead"]) .f-round{display:none}
+  .switch{position:relative; flex:none; width:38px; height:21px}
+  .switch input{position:absolute; opacity:0; width:100%; height:100%; margin:0; cursor:pointer}
+  .switch i{
+    position:absolute; inset:0; background:#0d1016; border:1px solid var(--line2); border-radius:999px;
+    transition:.18s; pointer-events:none;
+  }
+  .switch i::after{
+    content:""; position:absolute; top:2px; left:2px; width:15px; height:15px; border-radius:50%;
+    background:#6d7689; transition:.18s;
+  }
+  .switch input:checked + i{background:rgba(230,180,85,.18); border-color:rgba(230,180,85,.45)}
+  .switch input:checked + i::after{transform:translateX(17px); background:var(--gold)}
+  .switch input:focus-visible + i{box-shadow:0 0 0 3px rgba(230,180,85,.18)}
+
+  .chk-grid{display:flex; flex-wrap:wrap; gap:6px}
+  .chk{
+    display:inline-flex; align-items:center; gap:6px; padding:5px 10px; border:1px solid var(--line);
+    border-radius:8px; background:#0d1016; color:var(--muted); font-size:12px; cursor:pointer; transition:.14s;
+  }
+  .chk:hover{border-color:#3b4354; color:var(--txt)}
+  .chk input{width:13px; height:13px; margin:0; accent-color:#e6b455; cursor:pointer}
+  .chk:has(input:checked){color:var(--gold2); border-color:rgba(230,180,85,.42); background:rgba(230,180,85,.08)}
+
+  .erow{display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:2px 0}
+  .elabel{flex:1; min-width:180px; font-size:12px; color:var(--dim); line-height:1.45}
+  .elabel b{color:#c9cede; font-weight:700; margin-right:6px; font-size:12px}
+  .note{font-size:11.5px; color:var(--dim); line-height:1.6}
+
+  .breakdown{display:flex; flex-direction:column}
+  .bgroup{font-size:11px; letter-spacing:.14em; color:var(--dim); padding:4px 0 2px}
+  .brow{
+    display:flex; justify-content:space-between; gap:12px; padding:6px 0;
+    border-bottom:1px dashed #1e222c; font-size:12.5px; color:var(--muted);
+  }
+  .brow b{font-weight:700; font-variant-numeric:tabular-nums; color:var(--txt)}
+  .brow.pos b{color:var(--teal)}
+  .brow.neg b{color:var(--red)}
+  .brow.rank b{color:var(--gold2)}
+  .brow.bsub{border-bottom:1px solid var(--line); border-top:1px solid var(--line); margin-top:4px; color:var(--txt); font-weight:600}
+  .brow.bsub b{color:var(--gold2)}
+  .brow.btotal{border:0; margin-top:2px; font-size:14px; color:var(--txt); font-weight:700; padding-top:8px}
+  .brow.btotal b{font-size:19px; color:var(--gold2)}
+  .bempty{color:var(--dim); font-size:12.5px; padding:6px 0}
+
+  /* ---------- live board ---------- */
+  .board{
+    position:sticky; top:78px; background:linear-gradient(180deg,#161a23,#11141b);
+    border:1px solid var(--line); border-radius:var(--r); padding:14px 16px 12px;
+    box-shadow:0 14px 34px rgba(0,0,0,.28);
+  }
+  .board-head{display:flex; align-items:baseline; gap:8px; padding-bottom:10px; border-bottom:1px solid var(--line)}
+  .board-head h3{font-size:13.5px; font-weight:700}
+  .board-head span{margin-left:auto; font-size:11.5px; color:var(--dim)}
+  .board-list{list-style:none; padding:6px 0; margin:0; display:flex; flex-direction:column; gap:2px}
+  .board-row{display:flex; align-items:center; gap:9px; padding:7px 4px; border-radius:8px; font-size:13px}
+  .board-row:hover{background:#181c25}
+  .brank{
+    flex:none; width:22px; height:22px; display:grid; place-items:center; border-radius:7px;
+    font-size:11.5px; font-weight:800; color:var(--dim); background:#0f1218; border:1px solid var(--line);
+    font-variant-numeric:tabular-nums;
+  }
+  .brank.p1{color:#241a06; background:linear-gradient(180deg,#f4d58f,#dfae4a); border-color:transparent}
+  .brank.p2{color:#1b1e25; background:linear-gradient(180deg,#dfe5ef,#b3bdcc); border-color:transparent}
+  .brank.p3{color:#211408; background:linear-gradient(180deg,#e3b489,#c08a5c); border-color:transparent}
+  .bname{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#d5d9e4}
+  .bpts{font-weight:700; color:var(--gold2); font-variant-numeric:tabular-nums}
+  .board-note{font-size:11px; color:var(--dim); line-height:1.55; border-top:1px solid var(--line); padding-top:9px; margin-top:4px}
+  .board-empty{font-size:12.5px; color:var(--dim); padding:14px 2px}
+
+  .empty{
+    border:1px dashed var(--line2); border-radius:var(--r); padding:36px 20px; text-align:center; color:var(--dim);
+  }
+  .empty b{display:block; color:var(--muted); margin-bottom:6px; font-size:14px}
+
+  /* ---------- ranking ---------- */
+  .rank-head{display:flex; align-items:center; gap:14px; margin-bottom:16px; flex-wrap:wrap}
+  .rank-head h2{font-size:17px}
+  .rank-actions{margin-left:auto; display:flex; gap:8px}
+
+  .podium{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-bottom:18px}
+  .podium-card{
+    position:relative; border:1px solid var(--line); border-radius:var(--r); padding:14px 16px;
+    background:linear-gradient(180deg,#171b24,#11141a); overflow:hidden;
+  }
+  .podium-card::after{
+    content:""; position:absolute; inset:auto -20% -60% -20%; height:120px;
+    background:radial-gradient(closest-side,rgba(230,180,85,.16),transparent); pointer-events:none;
+  }
+  .podium-card.first{border-color:rgba(230,180,85,.45); background:linear-gradient(180deg,#1e1d18,#12141a)}
+  .podium-rank{font-size:11px; letter-spacing:.16em; color:var(--dim)}
+  .podium-card.first .podium-rank{color:var(--gold)}
+  .podium-name{font-size:15px; font-weight:700; margin:4px 0 8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .podium-score{font-size:26px; font-weight:800; color:var(--gold2); font-variant-numeric:tabular-nums; line-height:1}
+  .podium-sub{font-size:11.5px; color:var(--dim); margin-top:6px}
+
+  .table-wrap{overflow:auto; border:1px solid var(--line); border-radius:var(--r); background:var(--panel)}
+  table{width:100%; border-collapse:collapse; font-size:13.5px; min-width:660px}
+  th{
+    position:sticky; top:0; z-index:1; background:#171b24; color:var(--muted); font-weight:600; text-align:left;
+    padding:11px 14px; border-bottom:1px solid var(--line); white-space:nowrap; font-size:12.5px;
+  }
+  td{padding:11px 14px; border-bottom:1px solid #1d212b; vertical-align:middle}
+  tbody tr:last-child td{border-bottom:0}
+  tbody tr:hover{background:#181c25}
+  td.num,th.num{text-align:right; font-variant-numeric:tabular-nums}
+  td.place{font-weight:800; color:var(--dim); width:60px}
+  tr:nth-child(1) td.place{color:var(--gold)}
+  td.strong{font-weight:800; color:var(--gold2); font-size:14.5px}
+  td.muted{color:var(--muted); font-size:12.5px; white-space:nowrap}
+  .tag-warn{font-size:10.5px; color:#ffc98b; border:1px solid rgba(255,170,80,.3); border-radius:5px; padding:1px 5px; margin-left:6px}
+  .rank-note{font-size:11.5px; color:var(--dim); margin-top:12px; line-height:1.7}
+
+  /* ---------- rules ---------- */
+  .rules{max-width:880px; background:linear-gradient(180deg,#14171f,#101319); border:1px solid var(--line); border-radius:var(--r); padding:clamp(20px,4vw,38px)}
+  .rules h2{font-size:22px; letter-spacing:.02em}
+  .rules h2 span{color:var(--gold)}
+  .rules-head p{color:var(--muted); font-size:13px; margin-top:4px}
+  .rules h3{font-size:15px; margin:30px 0 12px; padding-left:10px; border-left:3px solid var(--gold); line-height:1.2}
+  .rules h4{font-size:13.5px; color:var(--gold2); margin:20px 0 8px}
+  .rules ol,.rules ul{padding-left:22px; display:flex; flex-direction:column; gap:8px; color:#c9cede; font-size:13.5px}
+  .rules li::marker{color:var(--dim)}
+  .rules b{color:var(--gold2)}
+  .rules .rules-table{width:100%; border-collapse:collapse; margin:10px 0; font-size:13px; min-width:0}
+  .rules .rules-table th{position:static; background:#171b24; padding:8px 12px; font-size:12px}
+  .rules .rules-table td{padding:8px 12px; border-bottom:1px solid #1e222c; color:#c9cede}
+  .rules .rules-table td:first-child{color:var(--txt); font-weight:600; white-space:nowrap}
+  .rules .rules-table td.num{color:var(--gold2); font-weight:700}
+  .rules .callout{
+    background:rgba(230,180,85,.06); border:1px solid rgba(230,180,85,.22); border-radius:10px;
+    padding:12px 14px; font-size:12.5px; color:#d6c9a8; line-height:1.7;
+  }
+
+  /* ---------- data ---------- */
+  .panel-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:16px; align-items:start}
+  .panel{background:linear-gradient(180deg,#151922,#11141a); border:1px solid var(--line); border-radius:var(--r); padding:18px 20px}
+  .panel h2{font-size:15px; margin-bottom:6px}
+  .panel h3{font-size:12.5px; color:var(--muted); margin:20px 0 8px; letter-spacing:.04em}
+  .panel .note{margin:8px 0 12px}
+  .panel .btn{display:block; width:100%; text-align:center; margin-bottom:8px}
+  .share-row{display:flex; gap:8px; margin-top:10px}
+  .share-row input{flex:1; min-width:0; font-size:12px; color:var(--muted)}
+  .share-row .btn{width:auto; margin:0; flex:none}
+  textarea{
+    width:100%; background:#0d1016; border:1px solid var(--line); color:#cfd4e2; border-radius:10px;
+    padding:11px 13px; font-family:ui-monospace,Consolas,"Cascadia Code",monospace; font-size:12px; line-height:1.7;
+    outline:none; resize:vertical; min-height:150px;
+  }
+  textarea:focus{border-color:var(--gold); box-shadow:0 0 0 3px rgba(230,180,85,.12)}
+  .kv{display:flex; justify-content:space-between; gap:10px; font-size:12.5px; padding:5px 0; color:var(--muted)}
+  .kv b{color:var(--txt); font-weight:600}
+
+  #toast{
+    position:fixed; left:50%; bottom:30px; transform:translate(-50%,16px); z-index:100;
+    background:#1d2330; border:1px solid var(--line2); color:var(--txt); font-size:13px;
+    padding:10px 18px; border-radius:999px; box-shadow:0 16px 40px rgba(0,0,0,.5);
+    opacity:0; pointer-events:none; transition:.24s ease; max-width:min(90vw,520px); text-align:center;
+  }
+  #toast.show{opacity:1; transform:translate(-50%,0)}
+
+  @media (max-width:1080px){
+    .score-layout{grid-template-columns:1fr}
+    .board{position:static; order:-1}
+  }
+  @media (max-width:720px){
+    .brand h1{font-size:16px}
+    .brand p{display:none}
+    .stats{display:none}
+    .top-actions .btn{padding:7px 11px; font-size:12px}
+    .podium{grid-template-columns:1fr; gap:8px}
+    .podium-card{padding:12px 14px}
+    .podium-score{font-size:22px}
+    .total b{font-size:23px}
+    .field-row{flex-wrap:wrap}
+    .elabel{min-width:100%}
+    .rules{padding:18px}
+    main{padding-bottom:44px}
+  }
+
+  @media print{
+    body{background:#fff!important; color:#111!important}
+    .topbar,.tabs,.score-layout,.no-print,#tab-score,#tab-rules,#tab-data,#toast{display:none!important}
+    #tab-rank{display:block!important; animation:none}
+    main{padding:0; max-width:none}
+    .rank-head h2{color:#111!important}
+    .podium-card,.podium-card.first{background:#fff!important; border-color:#ccc!important; color:#111!important}
+    .podium-card::after{display:none!important}
+    .podium-name,.podium-score,.podium-rank{color:#111!important}
+    .podium-card.first .podium-rank{color:#8a6a1f!important}
+    .podium-sub{color:#555!important}
+    .table-wrap{background:#fff!important; border-color:#bbb!important}
+    .table-wrap table{color:#111!important}
+    .table-wrap th{background:#f1f1f1!important; color:#222!important; border-color:#ccc!important}
+    .table-wrap td{background:#fff!important; color:#111!important; border-color:#e2e2e2!important}
+    .table-wrap tr:hover{background:#fff!important}
+    td.strong,td.place{color:#111!important}
+    .rank-note{color:#555!important}
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <h1>昨夜圆车杯 <em>#1.5</em></h1>
+    <p>卫戍协议 · 计分台</p>
+  </div>
+  <div class="stats" id="stats">
+    <span id="statTeams">0 支队伍</span><i></i><span id="statTop">最高 0 分</span>
+  </div>
+  <div class="top-actions">
+    <button class="btn ghost" id="shareBtn">分享链接</button>
+    <button class="btn primary" id="rankBtn">排行榜</button>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="tab active" data-tab="score" role="tab">计分台</button>
+  <button class="tab" data-tab="rank" role="tab">排行榜</button>
+  <button class="tab" data-tab="rules" role="tab">规程</button>
+  <button class="tab" data-tab="data" role="tab">数据与分享</button>
+</nav>
+
+<main>
+  <!-- ================= 计分台 ================= -->
+  <section id="tab-score" class="tab-panel">
+    <div class="score-layout">
+      <div class="teams-col">
+        <div class="col-head">
+          <h2>参赛队伍</h2>
+          <span class="col-hint">所有改动实时保存到本机，无需点击保存</span>
+        </div>
+        <div id="teams" class="teams"></div>
+        <div id="emptyState" class="empty" hidden>
+          <b>还没有队伍</b>
+          先添加队伍，再照着结算页面填写数据。
+        </div>
+        <div class="teams-actions">
+          <button class="btn primary" id="addTeam">＋ 添加队伍</button>
+        </div>
+      </div>
+
+      <aside class="board">
+        <div class="board-head"><h3>实时排名</h3><span id="boardCount">0 队</span></div>
+        <ol id="boardList" class="board-list"></ol>
+        <p class="board-note">总分 = 团队赛 + 单人赛。名次分根据用时自动结算，录入后即时更新。</p>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ================= 排行榜 ================= -->
+  <section id="tab-rank" class="tab-panel" hidden>
+    <div class="rank-head">
+      <h2>最终排行榜</h2>
+      <div class="rank-actions no-print">
+        <button class="btn" id="printBtn">打印 / 存为 PDF</button>
+      </div>
+    </div>
+    <div class="podium" id="podium"></div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:56px">名次</th>
+            <th>队伍</th>
+            <th>结算状态</th>
+            <th>用时 / 回合</th>
+            <th class="num">团队赛</th>
+            <th class="num">单人赛</th>
+            <th class="num">总分</th>
+          </tr>
+        </thead>
+        <tbody id="rankBody"></tbody>
+      </table>
+    </div>
+    <p class="rank-note">
+      排名依据总分从高到低；总分相同则按用时名次靠前者优先。名次分按「最终队伍用时 → 临时队伍用时 → 回合全灭」的顺序结算，
+      队伍超过 8 支时每名顺延 −0.5 分（最低 0 分）。
+    </p>
+  </section>
+
+  <!-- ================= 规程 ================= -->
+  <section id="tab-rules" class="tab-panel" hidden>
+    <div class="rules">
+      <div class="rules-head">
+        <h2>昨夜圆车杯 <span>#1.5</span></h2>
+        <p>本次赛事主题为“卫戍协议·规程”。</p>
+      </div>
+
+      <h3>一、活动规则</h3>
+      <ol>
+        <li>本次比赛采取团队赛的形式，由主办方挑选队长后，队长在主办指定的范围内进行选人。</li>
+        <li>每支队伍进行一次“终极模拟”游戏；每支队伍在游戏中共有两次开局重开机会（仅可在禁选界面重开，进入关卡后禁止重开）。</li>
+        <li>击败隐秘核心 <b>+6 分</b>；进入普通核心关卡前，每有一名玩家阵亡队伍 <b>−1 分</b>（掉线且无法连上算阵亡）；进入普通核心关卡前，若队伍总和生命值少于一半 <b>−1 分</b>，少于三分之一 <b>−2 分</b>。</li>
+        <li>层数加分：核心盟约层数总和 × 0.0005 = 额外加分（若未开核心盟约则选择层数最高的附加盟约进行计算）（精确到小数点后 2 位，不四舍五入）（一切以游戏实际显示为准）。</li>
+        <li>组队赛按照击败隐藏核心的用时从快到慢排名，分别获得如下积分（仅供参考，不代表实际队伍数量）：</li>
+      </ol>
+
+      <table class="rules-table">
+        <thead><tr><th>名次</th><th>积分</th><th>名次</th><th>积分</th></tr></thead>
+        <tbody>
+          <tr><td>第一名</td><td class="num">8 分</td><td>第五名</td><td class="num">6 分</td></tr>
+          <tr><td>第二名</td><td class="num">7.5 分</td><td>第六名</td><td class="num">5.5 分</td></tr>
+          <tr><td>第三名</td><td class="num">7 分</td><td>第七名</td><td class="num">5 分</td></tr>
+          <tr><td>第四名</td><td class="num">6.5 分</td><td>第八名</td><td class="num">4.5 分</td></tr>
+        </tbody>
+      </table>
+
+      <h4>计时规则</h4>
+      <ul>
+        <li>从进入第一回合休整期开始至显示模拟完成界面（层数阵容结算界面）所用时长为【最终队伍用时】。</li>
+        <li>若未能击败隐藏核心，则按照进入第一回合休整期开始至击败普通核心的用时为【临时队伍用时】。</li>
+        <li>若在进入隐藏核心关卡前所有选手阵亡，则按照通过回合数来进行比较排名。</li>
+        <li>若有复数队伍在同一回合所有选手阵亡，则按照进入该回合休整期时的用时为【临时队伍用时】。</li>
+        <li>以【临时队伍用时】计入最终成绩的队伍排名将会自动靠后，仅与同为【临时队伍用时】的队伍比较所用时长，不与以【最终队伍用时】的队伍进行时长比较。</li>
+      </ul>
+
+      <h4>无漏规则</h4>
+      <ul>
+        <li>在进入 boss 关前不可以漏怪，全程无漏 <b>+6 分</b>。</li>
+        <li>全程漏 5 个以内 <b>+4 分</b>；全程漏 10 个以内 <b>+2 分</b>；全程漏 15 个以内 <b>+1 分</b>。</li>
+        <li>（漏指生命值扣除，全队共用）</li>
+      </ul>
+
+      <h4>BP 规则</h4>
+      <ul>
+        <li>每队队长选取三个策略上 ban 位，总和前三的策略不允许使用，每使用一个扣除 <b>2 分</b>。</li>
+        <li>每队选取鸭爵、三船光平、妮芙、Misery、桑葚、华法琳、百炼嘉维尔时，每选一个 <b>+1 分</b>。</li>
+        <li>每队队员所使用的核心盟约不允许重合，并且每队结算页面的霍尔海雅数量不允许超过 2 个，重合扣除 <b>1 分</b>并且重合层数多的不进行层数加分，每多一个霍尔海雅扣 <b>1 分</b>。</li>
+      </ul>
+
+      <h4>敌人加分补偿</h4>
+      <table class="rules-table">
+        <thead><tr><th>类型</th><th>敌人</th><th class="num">遭遇</th><th class="num">无漏</th></tr></thead>
+        <tbody>
+          <tr><td>特异</td><td>测试用动力装甲</td><td class="num">+1</td><td class="num">+2</td></tr>
+          <tr><td>飞行</td><td>法术大师 A2、帝国火炮先兆者、假想敌:黑云</td><td class="num">+1</td><td class="num">+2</td></tr>
+          <tr><td>频次</td><td>沉沙、假想敌:再生</td><td class="num">+1</td><td class="num">+2</td></tr>
+          <tr><td>元素</td><td>控潮术士、领潮员、萨卡兹王庭军精锐术士、灼藤</td><td class="num">+1</td><td class="num">+2</td></tr>
+          <tr><td>持续</td><td>深溟巢涌者、尖端萨卡兹枯朽战车、集团军重型火炮</td><td class="num">+1</td><td class="num">+2</td></tr>
+          <tr><td>隐匿</td><td>访问团强攻冠军、节日爵士乐手</td><td class="num">+1</td><td class="num">+2</td></tr>
+          <tr><td>隐匿</td><td>假想敌:影役</td><td class="num">+2</td><td class="num">+3</td></tr>
+          <tr><td>致命</td><td>狂暴凶豕兽、马特奥的近卫、假想敌:丛生</td><td class="num">+1</td><td class="num">+2</td></tr>
+          <tr><td>复苏</td><td>锋盔骑士团学徒、萨卡兹子裔链术师组长、萨卡兹子裔毁击者、萨卡兹子裔惩戒者、萨卡兹骸骨卫士长</td><td class="num">+1</td><td class="num">+2</td></tr>
+          <tr><td>复苏</td><td>萨卡兹子裔寄生者</td><td class="num">+2</td><td class="num">+3</td></tr>
+          <tr><td>折射</td><td>守墓石像、深池伙友卫队精英、深池伙友影刃精英、假想敌:镜膜</td><td class="num">+1</td><td class="num">+2</td></tr>
+        </tbody>
+      </table>
+      <p class="note" style="margin:8px 0 0">
+        当遭遇上述敌人波次时，除部分后述敌人加 1 分，无漏加 2 分；若敌人波次为假想敌:影役、萨卡兹子裔寄生者时，加 2 分，无漏加 3 分。（同名敌人仅计分一次）
+      </p>
+
+      <h4>悬赏加分</h4>
+      <ul>
+        <li>若团队成员持有不退者卫护系统、动能轰击弩、汲取者之镰、驱逐者防暴装备、天马之耀时，每件仅一次 <b>+1 分</b>。</li>
+        <li>三回合悬赏时选取 3 赏金敌人并成功击杀 <b>+1 分</b>；击杀杰斯顿·威廉姆斯、鼠王、泥岩、腐败骑士、凋零骑士、喷气人、邪魔的利刃 <b>+1 分</b>；击杀自在、狼之主、巨大的丑东西、复仇者、迷路的巨像、墓碑 <b>+2 分</b>。</li>
+      </ul>
+
+      <h3>二、单人赛规则</h3>
+      <ul>
+        <li>小队需要派出一名成员与别的小队成员以及裁判一同完成一局游戏，完成任务获取分数。</li>
+        <li>任务：使用“信标”发送一名 6 阶干员，完成则选手所在队伍积分 <b>+1</b>（仅一次）。</li>
+        <li>选手拿到隐藏核心的播报，则选手所在队伍获得加分：80% <b>+4 分</b>、50% <b>+2 分</b>、20% <b>+1 分</b>（即使未击败隐藏核心依然可以获得播报加分，播报相关以游戏显示为准）。</li>
+        <li>保证自己不漏获得加分：无漏 <b>+5 分</b>、漏 5 个 <b>+3 分</b>、漏 10 个 <b>+2 分</b>、漏 15 个 <b>+1 分</b>。</li>
+        <li>给其他队成员兜底加分：成功兜住 <b>+1 分</b>；敌人数量大于 50 时 <b>+2 分</b>；敌人数量大于 80 时 <b>+3 分</b>。</li>
+        <li>裁判将使用鸭爵与队伍派出成员进行游戏。</li>
+        <li>保护裁判顺利通过 7 回合同一局的存活队伍 <b>+1 分</b>；9 回合则存活成员队伍 <b>+2 分</b>；11 回合 <b>+3 分</b>；14 回合 <b>+4 分</b>；15 回合 <b>+6 分</b>。</li>
+      </ul>
+
+      <h3>三、本站结算说明</h3>
+      <div class="callout">
+        ① 用时排名顺序为：最终队伍用时 → 临时队伍用时 → 回合全灭（回合数多者靠前）；同样的用时记为同名次、同分。<br>
+        ② 规程只列到第八名，本站对第 9 名及以后按每名 −0.5 分顺延，最低 0 分。<br>
+        ③ 层数加分截断保留两位小数，不四舍五入。<br>
+        ④ “无漏”按全程漏怪数量分档；未填写漏怪数时不计算该项，并会在卡片上提示。<br>
+        ⑤ 单人赛得分计入该选手所在队伍总分。<br>
+        ⑥ 所有判定以游戏实际显示与主办方裁定为准。
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 数据与分享 ================= -->
+  <section id="tab-data" class="tab-panel" hidden>
+    <div class="panel-grid">
+      <div class="panel">
+        <h2>分享给别人</h2>
+        <p class="note">打开下面的链接，对方会看到与你完全一样的队伍和分数，且不会改动你本机的数据。</p>
+        <div class="share-row">
+          <input id="shareLink" readonly>
+          <button class="btn primary" id="copyLink">复制</button>
+        </div>
+        <p class="note" id="shareHint"></p>
+
+        <h3>成绩文本</h3>
+        <textarea id="scoreText" readonly rows="7"></textarea>
+        <button class="btn" id="copyText" style="margin-top:8px">复制成绩文本</button>
+      </div>
+
+      <div class="panel">
+        <h2>数据与备份</h2>
+        <h3>赛事名称</h3>
+        <input id="eventName" type="text" maxlength="40" style="width:100%">
+        <h3>文件</h3>
+        <button class="btn" id="exportJson">导出数据文件（.json）</button>
+        <button class="btn" id="exportHtml">导出成绩网页（.html）</button>
+        <button class="btn" id="importJson">导入数据文件</button>
+        <input type="file" id="fileInput" accept=".json,application/json" hidden>
+        <p class="note">换电脑、发群里备份，都用 JSON 文件。想把「带成绩的完整网页」直接发给别人，用导出的 HTML：对方双击就能看、也能接着改。</p>
+
+        <h3>本机状态</h3>
+        <div class="kv"><span>自动保存</span><b id="saveInfo">—</b></div>
+        <div class="kv"><span>队伍数量</span><b id="dataTeamCount">0</b></div>
+
+        <h3>危险操作</h3>
+        <button class="btn" id="exampleBtn">载入示例数据</button>
+        <button class="btn danger" id="resetBtn">清空全部数据</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ============================================================
+     常量
+     ============================================================ */
+  var DEFAULT_EVENT = '昨夜圆车杯 #1.5';
+  var STORAGE_KEY = 'ycc15.score.v1';
+
+  var PICK_NAMES = ['鸭爵', '三船光平', '妮芙', 'Misery', '桑葚', '华法琳', '百炼嘉维尔'];
+
+  var EQUIPS = ['不退者卫护系统', '动能轰击弩', '汲取者之镰', '驱逐者防暴装备', '天马之耀'];
+
+  var KILL1 = ['杰斯顿·威廉姆斯', '鼠王', '泥岩', '腐败骑士', '凋零骑士', '喷气人', '邪魔的利刃'];
+  var KILL2 = ['自在', '狼之主', '巨大的丑东西', '复仇者', '迷路的巨像', '墓碑'];
+
+  var ENEMY_ROWS = [
+    { k: '特异', base: 1, clean: 2, list: '测试用动力装甲' },
+    { k: '飞行', base: 1, clean: 2, list: '法术大师 A2、帝国火炮先兆者、假想敌:黑云' },
+    { k: '频次', base: 1, clean: 2, list: '沉沙、假想敌:再生' },
+    { k: '元素', base: 1, clean: 2, list: '控潮术士、领潮员、萨卡兹王庭军精锐术士、灼藤' },
+    { k: '持续', base: 1, clean: 2, list: '深溟巢涌者、尖端萨卡兹枯朽战车、集团军重型火炮' },
+    { k: '隐匿', base: 1, clean: 2, list: '访问团强攻冠军、节日爵士乐手' },
+    { k: '隐匿', base: 2, clean: 3, list: '假想敌:影役' },
+    { k: '致命', base: 1, clean: 2, list: '狂暴凶豕兽、马特奥的近卫、假想敌:丛生' },
+    { k: '复苏', base: 1, clean: 2, list: '锋盔骑士团学徒、萨卡兹子裔链术师组长、萨卡兹子裔毁击者、萨卡兹子裔惩戒者、萨卡兹骸骨卫士长' },
+    { k: '复苏', base: 2, clean: 3, list: '萨卡兹子裔寄生者' },
+    { k: '折射', base: 1, clean: 2, list: '守墓石像、深池伙友卫队精英、深池伙友影刃精英、假想敌:镜膜' }
+  ];
+
+  var PASS_HP = {
+    full:  { delta: 0,  label: '生命值 ≥ 1/2' },
+    half:  { delta: -1, label: '生命值低于 1/2' },
+    third: { delta: -2, label: '生命值低于 1/3' }
+  };
+  var HP_KEYS = ['full', 'half', 'third'];
+  var ST_KEYS = ['final', 'temp', 'dead'];
+  var ST_LABEL = { final: '最终用时', temp: '临时用时', dead: '回合全灭' };
+
+  var SOLO_BC = { 0: 0, 80: 4, 50: 2, 20: 1 };
+  var SOLO_COVER = { 0: 0, 1: 1, 50: 2, 80: 3 };
+  var SOLO_COVER_LABEL = { 0: '', 1: '成功兜底', 50: '兜底（敌 > 50）', 80: '兜底（敌 > 80）' };
+  var SOLO_ROUNDS = { 0: 0, 7: 1, 9: 2, 11: 3, 14: 4, 15: 6 };
+
+  /* ============================================================
+     工具函数
+     ============================================================ */
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function clamp(n, lo, hi) { return Math.min(hi, Math.max(lo, n)); }
+  function int(v) { var n = parseInt(v, 10); return isNaN(n) ? 0 : n; }
+  function num(v) { var n = parseFloat(v); return isNaN(n) ? 0 : n; }
+  function isEmpty(v) { return v === '' || v === null || v === undefined; }
+  function r2(n) { return Math.round(n * 100) / 100; }
+  function trunc2(n) { return Math.floor((n + 1e-9) * 100) / 100; }
+  function fmt(n) {
+    var v = r2(n);
+    if (Object.is(v, -0)) v = 0;
+    return String(v);
+  }
+  function signed(n) { return (n > 0 ? '+' : '') + fmt(n); }
+  function parseTime(text) {
+    if (isEmpty(text)) return null;
+    var t = String(text).trim().replace(/：/g, ':').replace(/\s+/g, '');
+    if (!t) return null;
+    var m = t.match(/^(\d{1,3}):(\d{1,2})$/);
+    if (m) { var s = int(m[2]); if (s > 59) return null; return int(m[1]) * 60 + s; }
+    if (/^\d+(\.\d+)?$/.test(t)) return Math.round(parseFloat(t));
+    return null;
+  }
+  function fmtTime(sec) {
+    var m = Math.floor(sec / 60), s = Math.round(sec % 60);
+    if (s === 60) { m += 1; s = 0; }
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+  function mask(arr) {
+    return (arr || []).reduce(function (s, v, i) { return v ? s | (1 << i) : s; }, 0);
+  }
+  function unmask(m, n) {
+    var out = [];
+    for (var i = 0; i < n; i++) out.push(!!(((m || 0) >> i) & 1));
+    return out;
+  }
+  function fixArr(a, n, d) {
+    var out = [];
+    for (var i = 0; i < n; i++) out.push(a && a[i] !== undefined ? a[i] : d);
+    return out;
+  }
+  var uidSeed = 0;
+  function uid() { uidSeed += 1; return 't' + Date.now().toString(36) + uidSeed.toString(36); }
+  function toast(msg) {
+    var el = $('#toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { el.classList.remove('show'); }, 2200);
+  }
+
+  /* ============================================================
+     计分核心
+     ============================================================ */
+  function leakTeamPts(n) {
+    if (n <= 0) return 6;
+    if (n <= 5) return 4;
+    if (n <= 10) return 2;
+    if (n <= 15) return 1;
+    return 0;
+  }
+  function leakSoloPts(n) {
+    if (n <= 0) return 5;
+    if (n <= 5) return 3;
+    if (n <= 10) return 2;
+    if (n <= 15) return 1;
+    return 0;
+  }
+
+  function scoreTeam(t, rk) {
+    var items = [], warnings = [];
+    function push(label, v, group, cls) {
+      if (v !== 0) items.push({ label: label, v: v, g: group || 'team', cls: cls || '' });
+    }
+
+    var base = 0;
+    if (t.hiddenCore) { base += 6; push('击败隐秘核心', 6, 'team', 'pos'); }
+
+    var deaths = clamp(int(t.deaths), 0, 4);
+    if (deaths) { base -= deaths; push('阵亡 ' + deaths + ' 人', -deaths, 'team', 'neg'); }
+
+    var hp = PASS_HP[t.hpTier] || PASS_HP.full;
+    if (hp.delta) { base += hp.delta; push(hp.label, hp.delta, 'team', 'neg'); }
+
+    var layers = clamp(num(t.layers), 0, 999999);
+    if (layers > 0) {
+      var lb = trunc2(layers * 0.0005);
+      if (lb > 0) { base += lb; push('核心盟约 ' + layers + ' 层 × 0.0005', lb, 'team', 'pos'); }
+    }
+
+    var rankPts = 0;
+    if (rk) {
+      rankPts = rk.pts;
+      items.push({ label: '用时排名 第 ' + rk.place + ' 名', v: rankPts, g: 'team', cls: 'rank' });
+    }
+
+    var leak = 0;
+    var lv = isEmpty(t.leaks) ? null : int(t.leaks);
+    if (lv === null) {
+      warnings.push('未填写漏怪数');
+    } else if (lv >= 0) {
+      leak = leakTeamPts(lv);
+      push(lv === 0 ? '全程无漏' : '全程漏怪 ' + lv + ' 个', leak, 'team', leak > 0 ? 'pos' : 'neg');
+    }
+
+    var bp = 0;
+    var bans = clamp(int(t.bansUsed), 0, 3);
+    if (bans) { bp -= bans * 2; push('使用 ban 位策略 ' + bans + ' 次', -bans * 2, 'team', 'neg'); }
+    var picks = (t.picks || []).filter(Boolean).length;
+    if (picks) { bp += picks; push('特选干员 ' + picks + ' 名', picks, 'team', 'pos'); }
+    if (t.overlap) { bp -= 1; push('核心盟约重合', -1, 'team', 'neg'); }
+    var hall = clamp(int(t.hall), 0, 9);
+    if (hall > 2) { bp -= (hall - 2); push('霍尔海雅 ' + hall + ' 个（超出 ' + (hall - 2) + ' 个）', -(hall - 2), 'team', 'neg'); }
+
+    var enemy = 0, ecount = 0;
+    (t.enemy || []).forEach(function (v, i) {
+      var row = ENEMY_ROWS[i];
+      if (!row) return;
+      if (v === 1) { enemy += row.base; ecount++; }
+      else if (v === 2) { enemy += row.clean; ecount++; }
+    });
+    if (enemy) push('敌人波次补偿（' + ecount + ' 项）', enemy, 'team', 'pos');
+
+    var bounty = 0;
+    var eq = (t.equip || []).filter(Boolean).length;
+    if (eq) { bounty += eq; push('悬赏装备 ' + eq + ' 件', eq, 'team', 'pos'); }
+    if (t.threeBounty) { bounty += 1; push('三回合悬赏 3 赏金敌人', 1, 'team', 'pos'); }
+    var k1 = (t.k1 || []).filter(Boolean).length;
+    if (k1) { bounty += k1; push('击杀悬赏目标 ' + k1 + ' 个', k1, 'team', 'pos'); }
+    var k2 = (t.k2 || []).filter(Boolean).length;
+    if (k2) { bounty += k2 * 2; push('击杀强力悬赏目标 ' + k2 + ' 个', k2 * 2, 'team', 'pos'); }
+
+    var solo = 0;
+    var s = t.solo || {};
+    if (s.enabled) {
+      if (s.beacon) { solo += 1; push('信标任务（6 阶干员）', 1, 'solo', 'pos'); }
+      var bc = SOLO_BC[int(s.broadcast)] || 0;
+      if (bc) { solo += bc; push('隐藏核心播报 ' + int(s.broadcast) + '%', bc, 'solo', 'pos'); }
+      if (isEmpty(s.leaks)) {
+        warnings.push('未填写单人赛漏怪数');
+      } else {
+        var sv = leakSoloPts(int(s.leaks));
+        if (sv) { solo += sv; push(int(s.leaks) === 0 ? '单人赛无漏' : '单人赛漏怪 ' + int(s.leaks) + ' 个', sv, 'solo', 'pos'); }
+      }
+      var cv = SOLO_COVER[int(s.cover)] || 0;
+      if (cv) { solo += cv; push(SOLO_COVER_LABEL[int(s.cover)], cv, 'solo', 'pos'); }
+      var rt = SOLO_ROUNDS[int(s.rounds)] || 0;
+      if (rt) { solo += rt; push('裁判存活至 ' + int(s.rounds) + ' 回合', rt, 'solo', 'pos'); }
+      else if (int(s.rounds) > 0) warnings.push('单人赛回合数不足 7');
+    }
+
+    if (t.status === 'dead') {
+      if (!int(t.round)) warnings.push('未填写回合数');
+    } else if (parseTime(t.timeText) === null) {
+      warnings.push('未填写用时');
+    }
+
+    var teamTotal = r2(base + rankPts + leak + bp + enemy + bounty);
+    return {
+      base: r2(base), rankPts: rankPts, leak: leak, bp: r2(bp), enemy: enemy, bounty: bounty,
+      solo: r2(solo), team: teamTotal, total: r2(teamTotal + solo),
+      items: items, warnings: warnings
+    };
+  }
+
+  function rankOrder(teams) {
+    var groups = { final: [], temp: [], dead: [] };
+    teams.forEach(function (t) { (groups[t.status] || groups.temp).push(t); });
+
+    function tv(t) { var v = parseTime(t.timeText); return v === null ? Infinity : v; }
+
+    groups.final.sort(function (a, b) { return tv(a) - tv(b); });
+    groups.temp.sort(function (a, b) { return tv(a) - tv(b); });
+    groups.dead.sort(function (a, b) { return (int(b.round) - int(a.round)) || (tv(a) - tv(b)); });
+
+    var ordered = groups.final.concat(groups.temp, groups.dead);
+    var map = {};
+    var prevKey = null, prevPlace = 0;
+
+    ordered.forEach(function (t, i) {
+      var key;
+      if (t.status === 'dead') key = 'd' + int(t.round);
+      else key = t.status + '|' + (tv(t) === Infinity ? 'x' : tv(t));
+
+      var place = (key === prevKey) ? prevPlace : i + 1;
+      prevKey = key; prevPlace = place;
+      map[t.id] = { place: place, pts: Math.max(0, r2(8 - 0.5 * (place - 1))), group: t.status };
+    });
+    return map;
+  }
+
+  function computeAll() {
+    var teams = state.teams;
+    var rk = rankOrder(teams);
+    var res = teams.map(function (t) {
+      var sc = scoreTeam(t, rk[t.id]);
+      sc.t = t;
+      sc.rk = rk[t.id];
+      return sc;
+    });
+    var board = res.slice().sort(function (a, b) {
+      if (b.total !== a.total) return b.total - a.total;
+      return (a.rk ? a.rk.place : 99) - (b.rk ? b.rk.place : 99);
+    });
+    return { res: res, board: board };
+  }
+
+  /* ============================================================
+     数据模型 / 序列化
+     ============================================================ */
+  var state = { event: DEFAULT_EVENT, teams: [] };
+
+  function newTeam(name) {
+    return {
+      id: uid(),
+      name: name || '队伍',
+      hiddenCore: false,
+      deaths: '0',
+      hpTier: 'full',
+      layers: '',
+      status: 'temp',
+      timeText: '',
+      round: '1',
+      leaks: '',
+      bansUsed: 0,
+      picks: new Array(PICK_NAMES.length).fill(false),
+      overlap: false,
+      hall: '0',
+      enemy: new Array(ENEMY_ROWS.length).fill(0),
+      equip: new Array(EQUIPS.length).fill(false),
+      threeBounty: false,
+      k1: new Array(KILL1.length).fill(false),
+      k2: new Array(KILL2.length).fill(false),
+      solo: { enabled: false, beacon: false, broadcast: 0, leaks: '', cover: 0, rounds: 0 }
+    };
+  }
+
+  function normalizeTeam(raw) {
+    raw = raw || {};
+    var t = newTeam(raw.name || '队伍');
+    t.id = raw.id || t.id;
+    t.name = String(raw.name === undefined ? t.name : raw.name).slice(0, 24) || '队伍';
+    t.hiddenCore = !!raw.hiddenCore;
+    t.deaths = isEmpty(raw.deaths) ? '0' : String(raw.deaths);
+    t.hpTier = PASS_HP[raw.hpTier] ? raw.hpTier : 'full';
+    t.layers = isEmpty(raw.layers) ? '' : String(raw.layers);
+    t.status = ST_KEYS.indexOf(raw.status) >= 0 ? raw.status : 'temp';
+    t.timeText = isEmpty(raw.timeText) ? '' : String(raw.timeText);
+    t.round = isEmpty(raw.round) ? '1' : String(raw.round);
+    t.leaks = isEmpty(raw.leaks) ? '' : String(raw.leaks);
+    t.bansUsed = clamp(int(raw.bansUsed), 0, 3);
+    t.picks = fixArr(raw.picks, PICK_NAMES.length, false).map(Boolean);
+    t.overlap = !!raw.overlap;
+    t.hall = isEmpty(raw.hall) ? '0' : String(raw.hall);
+    t.enemy = fixArr(raw.enemy, ENEMY_ROWS.length, 0).map(function (v) { return clamp(int(v), 0, 2); });
+    t.equip = fixArr(raw.equip, EQUIPS.length, false).map(Boolean);
+    t.threeBounty = !!raw.threeBounty;
+    t.k1 = fixArr(raw.k1, KILL1.length, false).map(Boolean);
+    t.k2 = fixArr(raw.k2, KILL2.length, false).map(Boolean);
+    var s = raw.solo || {};
+    t.solo = {
+      enabled: !!s.enabled,
+      beacon: !!s.beacon,
+      broadcast: SOLO_BC[int(s.broadcast)] === undefined ? 0 : int(s.broadcast),
+      leaks: isEmpty(s.leaks) ? '' : String(s.leaks),
+      cover: SOLO_COVER[int(s.cover)] === undefined ? 0 : int(s.cover),
+      rounds: SOLO_ROUNDS[int(s.rounds)] === undefined ? 0 : int(s.rounds)
+    };
+    return t;
+  }
+
+  function packData() {
+    return JSON.stringify({
+      v: 1,
+      e: state.event,
+      t: state.teams.map(function (t) {
+        return [
+          t.name, t.hiddenCore ? 1 : 0, t.deaths, HP_KEYS.indexOf(t.hpTier), t.layers, ST_KEYS.indexOf(t.status),
+          t.timeText, t.round, t.leaks, t.bansUsed, mask(t.picks), t.overlap ? 1 : 0, t.hall,
+          (t.enemy || []).join(''), mask(t.equip), t.threeBounty ? 1 : 0, mask(t.k1), mask(t.k2),
+          t.solo.enabled ? 1 : 0, t.solo.beacon ? 1 : 0, t.solo.broadcast,
+          t.solo.leaks, t.solo.cover, t.solo.rounds
+        ];
+      })
+    });
+  }
+
+  function unpackData(json) {
+    var d = JSON.parse(json);
+    var teams = (d.t || []).map(function (a) {
+      return {
+        name: a[0], hiddenCore: !!a[1], deaths: a[2], hpTier: HP_KEYS[a[3]] || 'full',
+        layers: a[4], status: ST_KEYS[a[5]] || 'temp', timeText: a[6], round: a[7], leaks: a[8],
+        bansUsed: a[9], picks: unmask(a[10], PICK_NAMES.length), overlap: !!a[11], hall: a[12],
+        enemy: String(a[13] == null ? '' : a[13]).split('').map(function (c) { return int(c); }),
+        equip: unmask(a[14], EQUIPS.length), threeBounty: !!a[15],
+        k1: unmask(a[16], KILL1.length), k2: unmask(a[17], KILL2.length),
+        solo: {
+          enabled: !!a[18], beacon: !!a[19], broadcast: a[20], leaks: a[21], cover: a[22], rounds: a[23]
+        }
+      };
+    });
+    return { event: d.e || DEFAULT_EVENT, teams: teams };
+  }
+
+  function encPayload(str) {
+    var bytes = new TextEncoder().encode(str);
+    var bin = '';
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function decPayload(str) {
+    var s = str.replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    var bin = atob(s);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+
+  function loadLocal() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      var d = JSON.parse(raw);
+      if (!d || !Array.isArray(d.teams)) return null;
+      return { event: d.event || DEFAULT_EVENT, teams: d.teams.map(normalizeTeam) };
+    } catch (e) { return null; }
+  }
+
+  var saveTimer = null;
+  var dirty = false;
+  function save() {
+    dirty = true;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(flushSave, 250);
+  }
+  function flushSave() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, event: state.event, teams: state.teams }));
+      var el = $('#saveInfo');
+      if (el) el.textContent = '已保存 ' + new Date().toLocaleTimeString('zh-CN', { hour12: false });
+    } catch (e) {
+      var el2 = $('#saveInfo');
+      if (el2) el2.textContent = '无法写入本机存储';
+    }
+    updateShareLink();
+  }
+
+  /* ============================================================
+     DOM 渲染
+     ============================================================ */
+  var teamsEl, emptyEl;
+
+  function segHTML(field, opts, value, extra) {
+    var html = '<div class="seg" data-field="' + field + '" ' + (extra || '') + '>';
+    opts.forEach(function (o) {
+      html += '<button type="button" data-value="' + esc(o.v) + '" class="' + (String(o.v) === String(value) ? 'active' : '') + '">' + o.t + '</button>';
+    });
+    return html + '</div>';
+  }
+
+  function chipsHTML(r) {
+    var t = r.t, out = [];
+    out.push('<span class="chip">' + (ST_LABEL[t.status] || '临时用时') + '</span>');
+    if (t.status === 'dead') {
+      out.push('<span class="chip">第 ' + (int(t.round) || '?') + ' 回合</span>');
+    } else {
+      var sec = parseTime(t.timeText);
+      out.push('<span class="chip' + (sec === null ? ' warn' : '') + '">' + (sec === null ? '用时未填' : '用时 ' + fmtTime(sec)) + '</span>');
+    }
+    if (r.rk) out.push('<span class="chip gold">第 ' + r.rk.place + ' 名 · ' + signed(r.rk.pts) + '</span>');
+    if (!isEmpty(t.leaks)) out.push('<span class="chip">' + (int(t.leaks) === 0 ? '无漏' : '漏 ' + int(t.leaks)) + '</span>');
+    if (t.solo.enabled) out.push('<span class="chip teal">单人赛 ' + signed(r.solo) + '</span>');
+    r.warnings.forEach(function (w) { out.push('<span class="chip warn">' + esc(w) + '</span>'); });
+    return out.join('');
+  }
+
+  function breakdownHTML(r) {
+    var teamItems = r.items.filter(function (i) { return i.g === 'team'; });
+    var soloItems = r.items.filter(function (i) { return i.g === 'solo'; });
+    if (!r.items.length) return '<div class="bempty">还没有录入数据。填写上方的战况、用时后，这里会显示每一项加分明细。</div>';
+
+    var html = '<div class="bgroup">团队赛</div>';
+    if (!teamItems.length) html += '<div class="brow"><span>暂无有效得分项</span><b>0</b></div>';
+    teamItems.forEach(function (i) {
+      html += '<div class="brow ' + i.cls + '"><span>' + esc(i.label) + '</span><b>' + signed(i.v) + '</b></div>';
+    });
+    html += '<div class="brow bsub"><span>团队赛小计</span><b>' + signed(r.team) + '</b></div>';
+
+    if (r.t.solo.enabled) {
+      html += '<div class="bgroup">单人赛</div>';
+      if (!soloItems.length) html += '<div class="brow"><span>暂无有效得分项</span><b>0</b></div>';
+      soloItems.forEach(function (i) {
+        html += '<div class="brow ' + i.cls + '"><span>' + esc(i.label) + '</span><b>' + signed(i.v) + '</b></div>';
+      });
+      html += '<div class="brow bsub"><span>单人赛小计</span><b>' + signed(r.solo) + '</b></div>';
+    }
+    html += '<div class="brow btotal"><span>总分</span><b>' + fmt(r.total) + '</b></div>';
+    return html;
+  }
+
+  function cardHTML(t) {
+    var s = t.solo || {};
+    var body = '';
+
+    body += '<details class="sect" open>' +
+      '<summary>基础战况<span class="sect-pt" data-pt="base">0</span></summary>' +
+      '<div class="sect-body">' +
+        '<label class="switch-row"><span class="switch"><input type="checkbox" data-field="hiddenCore"' + (t.hiddenCore ? ' checked' : '') + '><i></i></span><span>击败隐秘核心 <em>+6</em></span></label>' +
+        '<div class="field-row"><label class="field-label">进入普通核心前阵亡人数 <em>每人 −1</em></label>' +
+          '<input class="num" type="number" inputmode="numeric" min="0" max="4" step="1" data-field="deaths" value="' + esc(t.deaths) + '"></div>' +
+        '<div class="field-col"><span class="field-label">进入普通核心前队伍总生命值</span>' +
+          segHTML('hpTier', [
+            { v: 'full', t: '≥ 1/2' },
+            { v: 'half', t: '低于 1/2 −1' },
+            { v: 'third', t: '低于 1/3 −2' }
+          ], t.hpTier) + '</div>' +
+        '<div class="field-row"><label class="field-label">核心盟约层数总和 <em>×0.0005，截断 2 位</em></label>' +
+          '<input class="num wide" type="number" inputmode="numeric" min="0" step="1" data-field="layers" value="' + esc(t.layers) + '" placeholder="0"></div>' +
+      '</div></details>';
+
+    body += '<details class="sect" open>' +
+      '<summary>用时与排名<span class="sect-pt" data-pt="rank">0</span></summary>' +
+      '<div class="sect-body">' +
+        '<div class="field-col"><span class="field-label">结算状态</span>' +
+          segHTML('status', [
+            { v: 'final', t: '击败隐藏核心' },
+            { v: 'temp', t: '仅击败普通核心' },
+            { v: 'dead', t: '回合内全灭' }
+          ], t.status) + '</div>' +
+        '<div class="field-row f-time"><label class="field-label">用时 <em>mm:ss，也可直接填秒数</em></label>' +
+          '<input class="time" type="text" inputmode="numeric" data-field="timeText" value="' + esc(t.timeText) + '" placeholder="12:34"></div>' +
+        '<div class="field-row f-round"><label class="field-label">坚持回合数 <em>全灭时按回合比较，多者靠前</em></label>' +
+          '<input class="num" type="number" inputmode="numeric" min="1" max="99" data-field="round" value="' + esc(t.round) + '"></div>' +
+      '</div></details>';
+
+    body += '<details class="sect">' +
+      '<summary>无漏<span class="sect-pt" data-pt="leak">0</span></summary>' +
+      '<div class="sect-body">' +
+        '<div class="field-row"><label class="field-label">全程漏怪数量 <em>0 / ≤5 / ≤10 / ≤15</em></label>' +
+          '<input class="num" type="number" inputmode="numeric" min="0" max="999" data-field="leaks" value="' + esc(t.leaks) + '" placeholder="—"></div>' +
+        '<p class="note">0 漏 +6；漏 5 个以内 +4；漏 10 个以内 +2；漏 15 个以内 +1。</p>' +
+      '</div></details>';
+
+    body += '<details class="sect">' +
+      '<summary>BP 与阵容<span class="sect-pt" data-pt="bp">0</span></summary>' +
+      '<div class="sect-body">' +
+        '<div class="field-row"><label class="field-label">使用 ban 位策略次数 <em>每次 −2</em></label>' +
+          segHTML('bansUsed', [{ v: 0, t: '0' }, { v: 1, t: '1' }, { v: 2, t: '2' }, { v: 3, t: '3' }], t.bansUsed) + '</div>' +
+        '<div class="field-col"><span class="field-label">选取特选干员 <em>每名 +1</em></span><div class="chk-grid">' +
+          PICK_NAMES.map(function (p, i) {
+            return '<label class="chk"><input type="checkbox" data-field="pick" data-idx="' + i + '"' + (t.picks[i] ? ' checked' : '') + '><span>' + esc(p) + '</span></label>';
+          }).join('') + '</div></div>' +
+        '<label class="switch-row"><span class="switch"><input type="checkbox" data-field="overlap"' + (t.overlap ? ' checked' : '') + '><i></i></span><span>核心盟约存在重合 <em>−1</em></span></label>' +
+        '<div class="field-row"><label class="field-label">队内霍尔海雅数量 <em>超过 2 个，每个 −1</em></label>' +
+          '<input class="num" type="number" inputmode="numeric" min="0" max="9" data-field="hall" value="' + esc(t.hall) + '"></div>' +
+      '</div></details>';
+
+    body += '<details class="sect">' +
+      '<summary>敌人补偿<span class="sect-pt" data-pt="enemy">0</span></summary>' +
+      '<div class="sect-body">' +
+        ENEMY_ROWS.map(function (row, i) {
+          return '<div class="erow"><div class="elabel"><b>' + esc(row.k) + '</b>' + esc(row.list) + '</div>' +
+            segHTML('enemy', [
+              { v: 0, t: '未遇' },
+              { v: 1, t: '遭遇 +' + row.base },
+              { v: 2, t: '无漏 +' + row.clean }
+            ], t.enemy[i], 'data-idx="' + i + '"') + '</div>';
+        }).join('') +
+        '<p class="note">同名敌人只计一次。选「无漏」按无漏档计分。</p>' +
+      '</div></details>';
+
+    body += '<details class="sect">' +
+      '<summary>悬赏<span class="sect-pt" data-pt="bounty">0</span></summary>' +
+      '<div class="sect-body">' +
+        '<div class="field-col"><span class="field-label">持有悬赏装备 <em>每件 +1</em></span><div class="chk-grid">' +
+          EQUIPS.map(function (p, i) {
+            return '<label class="chk"><input type="checkbox" data-field="equip" data-idx="' + i + '"' + (t.equip[i] ? ' checked' : '') + '><span>' + esc(p) + '</span></label>';
+          }).join('') + '</div></div>' +
+        '<label class="switch-row"><span class="switch"><input type="checkbox" data-field="threeBounty"' + (t.threeBounty ? ' checked' : '') + '><i></i></span><span>三回合悬赏击杀 3 赏金敌人 <em>+1</em></span></label>' +
+        '<div class="field-col"><span class="field-label">击杀悬赏目标 <em>每个 +1</em></span><div class="chk-grid">' +
+          KILL1.map(function (p, i) {
+            return '<label class="chk"><input type="checkbox" data-field="k1" data-idx="' + i + '"' + (t.k1[i] ? ' checked' : '') + '><span>' + esc(p) + '</span></label>';
+          }).join('') + '</div></div>' +
+        '<div class="field-col"><span class="field-label">击杀强力目标 <em>每个 +2</em></span><div class="chk-grid">' +
+          KILL2.map(function (p, i) {
+            return '<label class="chk"><input type="checkbox" data-field="k2" data-idx="' + i + '"' + (t.k2[i] ? ' checked' : '') + '><span>' + esc(p) + '</span></label>';
+          }).join('') + '</div></div>' +
+      '</div></details>';
+
+    body += '<details class="sect">' +
+      '<summary>单人赛<span class="sect-pt" data-pt="solo">0</span></summary>' +
+      '<div class="sect-body">' +
+        '<label class="switch-row"><span class="switch"><input type="checkbox" data-field="soloEnabled"' + (s.enabled ? ' checked' : '') + '><i></i></span><span>本队派员参加单人赛 <em>得分计入本队</em></span></label>' +
+        '<div class="solo-fields"' + (s.enabled ? '' : ' hidden') + '>' +
+          '<label class="switch-row"><span class="switch"><input type="checkbox" data-field="beacon"' + (s.beacon ? ' checked' : '') + '><i></i></span><span>信标发送 6 阶干员 <em>+1</em></span></label>' +
+          '<div class="field-row" style="margin-top:11px"><label class="field-label">隐藏核心播报</label>' +
+            '<select class="sel" data-field="broadcast">' +
+              '<option value="0"' + (int(s.broadcast) === 0 ? ' selected' : '') + '>未获得</option>' +
+              '<option value="80"' + (int(s.broadcast) === 80 ? ' selected' : '') + '>80% +4</option>' +
+              '<option value="50"' + (int(s.broadcast) === 50 ? ' selected' : '') + '>50% +2</option>' +
+              '<option value="20"' + (int(s.broadcast) === 20 ? ' selected' : '') + '>20% +1</option>' +
+            '</select></div>' +
+          '<div class="field-row" style="margin-top:11px"><label class="field-label">本人漏怪数量</label>' +
+            '<input class="num" type="number" inputmode="numeric" min="0" max="999" data-field="soloLeaks" value="' + esc(s.leaks) + '" placeholder="—"></div>' +
+          '<div class="field-row" style="margin-top:11px"><label class="field-label">为他人兜底</label>' +
+            '<select class="sel" data-field="cover">' +
+              '<option value="0"' + (int(s.cover) === 0 ? ' selected' : '') + '>未兜底</option>' +
+              '<option value="1"' + (int(s.cover) === 1 ? ' selected' : '') + '>成功兜住 +1</option>' +
+              '<option value="50"' + (int(s.cover) === 50 ? ' selected' : '') + '>敌人 &gt; 50  +2</option>' +
+              '<option value="80"' + (int(s.cover) === 80 ? ' selected' : '') + '>敌人 &gt; 80  +3</option>' +
+            '</select></div>' +
+          '<div class="field-row" style="margin-top:11px"><label class="field-label">保护裁判存活回合</label>' +
+            '<select class="sel" data-field="rounds">' +
+              '<option value="0"' + (int(s.rounds) === 0 ? ' selected' : '') + '>未达成</option>' +
+              '<option value="7"' + (int(s.rounds) === 7 ? ' selected' : '') + '>7 回合 +1</option>' +
+              '<option value="9"' + (int(s.rounds) === 9 ? ' selected' : '') + '>9 回合 +2</option>' +
+              '<option value="11"' + (int(s.rounds) === 11 ? ' selected' : '') + '>11 回合 +3</option>' +
+              '<option value="14"' + (int(s.rounds) === 14 ? ' selected' : '') + '>14 回合 +4</option>' +
+              '<option value="15"' + (int(s.rounds) === 15 ? ' selected' : '') + '>15 回合 +6</option>' +
+            '</select></div>' +
+        '</div>' +
+      '</div></details>';
+
+    body += '<details class="sect">' +
+      '<summary>计分明细<span class="sect-pt" data-pt="total">0</span></summary>' +
+      '<div class="sect-body"><div class="breakdown" data-breakdown></div></div>' +
+      '</details>';
+
+    return '<article class="card" data-id="' + esc(t.id) + '" data-status="' + esc(t.status) + '">' +
+      '<div class="card-head">' +
+        '<span class="badge"></span>' +
+        '<input class="name-input" data-field="name" value="' + esc(t.name) + '" maxlength="24" placeholder="队伍名称" aria-label="队伍名称">' +
+        '<div class="total"><b data-total>0</b><span>分</span></div>' +
+        '<button class="icon-btn" data-act="dup" title="复制此队伍" aria-label="复制此队伍">⧉</button>' +
+        '<button class="icon-btn" data-act="del" title="删除此队伍" aria-label="删除此队伍">✕</button>' +
+      '</div>' +
+      '<div class="chips" data-chips></div>' +
+      body +
+    '</article>';
+  }
+
+  function renderDynamic() {
+    var result = computeAll();
+    result.res.forEach(function (r, idx) {
+      var card = $('.card[data-id="' + r.t.id + '"]', teamsEl);
+      if (!card) return;
+      card.dataset.status = r.t.status;
+      var badge = $('.badge', card);
+      if (badge) badge.textContent = '#' + (idx + 1);
+      var total = $('[data-total]', card);
+      if (total) total.textContent = fmt(r.total);
+      var chips = $('[data-chips]', card);
+      if (chips) chips.innerHTML = chipsHTML(r);
+      var ptsMap = { base: r.base, rank: r.rankPts, leak: r.leak, bp: r.bp, enemy: r.enemy, bounty: r.bounty, solo: r.solo, total: r.total };
+      Object.keys(ptsMap).forEach(function (k) {
+        var el = $('[data-pt="' + k + '"]', card);
+        if (el) el.textContent = signed(ptsMap[k]);
+      });
+      var bd = $('[data-breakdown]', card);
+      if (bd) bd.innerHTML = breakdownHTML(r);
+      var sf = $('.solo-fields', card);
+      if (sf) sf.hidden = !r.t.solo.enabled;
+      card.classList.toggle('incomplete', r.warnings.length > 0);
+    });
+    renderBoard(result.board);
+    renderRank(result.board);
+    renderStats(result);
+    renderText(result.board);
+  }
+
+  function renderBoard(board) {
+    var list = $('#boardList'), count = $('#boardCount');
+    if (count) count.textContent = board.length + ' 队';
+    if (!list) return;
+    if (!board.length) {
+      list.innerHTML = '<li class="board-empty">添加队伍后，这里会实时显示排名。</li>';
+      return;
+    }
+    list.innerHTML = board.map(function (r, i) {
+      var p = i + 1;
+      var cls = p === 1 ? 'p1' : p === 2 ? 'p2' : p === 3 ? 'p3' : '';
+      return '<li class="board-row"><span class="brank ' + cls + '">' + p + '</span>' +
+        '<span class="bname">' + esc(r.t.name) + '</span>' +
+        '<span class="bpts">' + fmt(r.total) + '</span></li>';
+    }).join('');
+  }
+
+  function renderRank(board) {
+    var podium = $('#podium'), body = $('#rankBody');
+    if (podium) {
+      if (!board.length) {
+        podium.innerHTML = '';
+      } else {
+        podium.innerHTML = board.slice(0, 3).map(function (r, i) {
+          return '<div class="podium-card ' + (i === 0 ? 'first' : '') + '">' +
+            '<div class="podium-rank">' + (i === 0 ? 'CHAMPION · 第 1 名' : '第 ' + (i + 1) + ' 名') + '</div>' +
+            '<div class="podium-name">' + esc(r.t.name) + '</div>' +
+            '<div class="podium-score">' + fmt(r.total) + ' <span style="font-size:12px;color:#6b7387">分</span></div>' +
+            '<div class="podium-sub">团队赛 ' + fmt(r.team) + ' · 单人赛 ' + (r.t.solo.enabled ? fmt(r.solo) : '—') + '</div>' +
+          '</div>';
+        }).join('');
+      }
+    }
+    if (!body) return;
+    if (!board.length) {
+      body.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#6b7387;padding:28px">还没有队伍数据</td></tr>';
+      return;
+    }
+    body.innerHTML = board.map(function (r, i) {
+      var t = r.t;
+      var timeCell = t.status === 'dead'
+        ? ('第 ' + (int(t.round) || '?') + ' 回合')
+        : (parseTime(t.timeText) === null ? '—' : fmtTime(parseTime(t.timeText)));
+      return '<tr>' +
+        '<td class="place">' + (i + 1) + '</td>' +
+        '<td>' + esc(t.name) + (r.warnings.length ? '<span class="tag-warn">待完善</span>' : '') + '</td>' +
+        '<td class="muted">' + (ST_LABEL[t.status] || '') + '</td>' +
+        '<td class="num">' + esc(timeCell) + '</td>' +
+        '<td class="num">' + fmt(r.team) + '</td>' +
+        '<td class="num">' + (t.solo.enabled ? fmt(r.solo) : '—') + '</td>' +
+        '<td class="num strong">' + fmt(r.total) + '</td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  function renderStats(result) {
+    var teams = result.res.length;
+    var st = $('#statTeams'), top = $('#statTop');
+    if (st) st.textContent = teams + ' 支队伍';
+    if (top) top.textContent = teams ? ('最高 ' + fmt(result.board[0].total) + ' 分') : '最高 0 分';
+    var cnt = $('#dataTeamCount');
+    if (cnt) cnt.textContent = teams;
+  }
+
+  function textScore(board) {
+    var lines = ['【' + state.event + '】实时积分榜'];
+    if (!board.length) lines.push('（暂无队伍）');
+    board.forEach(function (r, i) {
+      lines.push((i + 1) + '. ' + r.t.name + '　' + fmt(r.total));
+    });
+    return lines.join('\n');
+  }
+
+  function renderText(board) {
+    var el = $('#scoreText');
+    if (el) el.value = textScore(board);
+  }
+
+  function renderAll() {
+    teamsEl.innerHTML = state.teams.map(cardHTML).join('');
+    emptyEl.hidden = state.teams.length > 0;
+    var ev = $('#eventName');
+    if (ev) ev.value = state.event;
+    renderDynamic();
+  }
+
+  /* ============================================================
+     事件
+     ============================================================ */
+  function teamById(id) {
+    for (var i = 0; i < state.teams.length; i++) if (state.teams[i].id === id) return state.teams[i];
+    return null;
+  }
+  function syncSeg(seg, value) {
+    $$('button', seg).forEach(function (b) {
+      b.classList.toggle('active', b.dataset.value === String(value));
+    });
+  }
+
+  function onTeamsClick(e) {
+    var segBtn = e.target.closest('.seg button');
+    if (segBtn) {
+      var seg = segBtn.parentElement;
+      var card = segBtn.closest('.card');
+      var t = teamById(card.dataset.id);
+      if (!t) return;
+      var field = seg.dataset.field, val = segBtn.dataset.value;
+
+      if (field === 'enemy') {
+        t.enemy[int(seg.dataset.idx)] = int(val);
+      } else if (field === 'status') {
+        t.status = val;
+        t.hiddenCore = (val === 'final');
+        var hc = $('[data-field="hiddenCore"]', card);
+        if (hc) hc.checked = t.hiddenCore;
+        card.dataset.status = t.status;
+      } else if (field === 'bansUsed') {
+        t.bansUsed = int(val);
+      } else {
+        t[field] = val;
+      }
+      syncSeg(seg, val);
+      save();
+      renderDynamic();
+      return;
+    }
+
+    var act = e.target.closest('[data-act]');
+    if (!act) return;
+    var c = act.closest('.card');
+    var team = teamById(c.dataset.id);
+    if (!team) return;
+
+    if (act.dataset.act === 'del') {
+      if (!confirm('删除「' + team.name + '」？此操作不可撤销。')) return;
+      state.teams = state.teams.filter(function (x) { return x.id !== team.id; });
+      c.remove();
+      emptyEl.hidden = state.teams.length > 0;
+      save();
+      renderDynamic();
+    } else if (act.dataset.act === 'dup') {
+      var clone = normalizeTeam(JSON.parse(JSON.stringify(team)));
+      clone.id = uid();
+      clone.name = (team.name + ' 副本').slice(0, 24);
+      var idx = state.teams.indexOf(team);
+      state.teams.splice(idx + 1, 0, clone);
+      c.insertAdjacentHTML('afterend', cardHTML(clone));
+      save();
+      renderDynamic();
+    }
+  }
+
+  function onTeamsInput(e) {
+    var el = e.target;
+    var f = el.dataset.field;
+    if (!f) return;
+    var card = el.closest('.card');
+    var t = card && teamById(card.dataset.id);
+    if (!t) return;
+
+    if (f === 'name') t.name = el.value;
+    else if (f === 'timeText') t.timeText = el.value;
+    else if (f === 'deaths' || f === 'layers' || f === 'hall' || f === 'round' || f === 'leaks') t[f] = el.value;
+    else if (f === 'soloLeaks') t.solo.leaks = el.value;
+    else return;
+
+    save();
+    renderDynamic();
+  }
+
+  function onTeamsChange(e) {
+    var el = e.target;
+    var f = el.dataset.field;
+    if (!f) return;
+    var card = el.closest('.card');
+    var t = card && teamById(card.dataset.id);
+    if (!t) return;
+
+    if (el.type === 'checkbox') {
+      var idx = el.dataset.idx === undefined ? -1 : int(el.dataset.idx);
+      if (f === 'hiddenCore') {
+        t.hiddenCore = el.checked;
+        if (el.checked) t.status = 'final';
+        else if (t.status === 'final') t.status = 'temp';
+        card.dataset.status = t.status;
+        var stSeg = $('.seg[data-field="status"]', card);
+        if (stSeg) syncSeg(stSeg, t.status);
+      } else if (f === 'pick') t.picks[idx] = el.checked;
+      else if (f === 'equip') t.equip[idx] = el.checked;
+      else if (f === 'k1') t.k1[idx] = el.checked;
+      else if (f === 'k2') t.k2[idx] = el.checked;
+      else if (f === 'overlap') t.overlap = el.checked;
+      else if (f === 'threeBounty') t.threeBounty = el.checked;
+      else if (f === 'soloEnabled') t.solo.enabled = el.checked;
+      else if (f === 'beacon') t.solo.beacon = el.checked;
+    } else if (el.tagName === 'SELECT') {
+      if (f === 'broadcast') t.solo.broadcast = int(el.value);
+      else if (f === 'cover') t.solo.cover = int(el.value);
+      else if (f === 'rounds') t.solo.rounds = int(el.value);
+    }
+    save();
+    renderDynamic();
+  }
+
+  function addTeam(silent) {
+    if (state.teams.length >= 24) { toast('最多 24 支队伍'); return; }
+    var t = newTeam('队伍 ' + (state.teams.length + 1));
+    state.teams.push(t);
+    if (teamsEl) {
+      teamsEl.insertAdjacentHTML('beforeend', cardHTML(t));
+      emptyEl.hidden = true;
+    }
+    save();
+    renderDynamic();
+    if (!silent) {
+      var cards = $$('.card', teamsEl);
+      var last = cards[cards.length - 1];
+      if (last) {
+        last.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        var inp = $('.name-input', last);
+        if (inp && window.matchMedia('(min-width: 720px)').matches) inp.select();
+      }
+    }
+  }
+
+  function updateShareLink() {
+    var el = $('#shareLink');
+    if (!el) return;
+    var base = location.href.split('#')[0];
+    el.value = base + '#d=' + encPayload(packData());
+    var hint = $('#shareHint');
+    if (hint) {
+      hint.textContent = location.protocol === 'file:'
+        ? '当前文件是用本地方式打开的，链接只在本机有效。把这个 HTML 上传到任意静态网站（GitHub Pages、Vercel、Netlify 等）后，链接就能直接发给别人；也可以直接把 HTML 文件发过去。'
+        : '链接里包含当前全部成绩。对方打开即看到同样的数据，编辑不会影响你。';
+    }
+  }
+
+  function copyText(text, msg) {
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      ta.remove();
+      toast(ok ? (msg || '已复制') : '复制失败，请手动选择文本');
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast(msg || '已复制'); }, fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  function dateStamp() {
+    var d = new Date();
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes());
+  }
+
+  function exportJSON() {
+    var payload = JSON.stringify({ v: 1, event: state.event, teams: state.teams }, null, 2);
+    var blob = new Blob([payload], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = state.event.replace(/[\\/:*?"<>|\s]+/g, '_') + '-成绩-' + dateStamp() + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
+    toast('已导出数据文件');
+  }
+
+  function downloadBlob(blob, filename) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
+  }
+
+  function exportHTML() {
+    var clone = document.documentElement.cloneNode(true);
+    ['#teams', '#boardList', '#rankBody', '#podium', '#scoreText'].forEach(function (sel) {
+      var el = clone.querySelector(sel);
+      if (el) el.innerHTML = '';
+    });
+    var toastEl = clone.querySelector('#toast');
+    if (toastEl) { toastEl.textContent = ''; toastEl.className = ''; }
+
+    var payload = JSON.stringify({ v: 1, event: state.event, teams: state.teams }).replace(/</g, '\\u003c');
+    var inject = document.createElement('script');
+    inject.textContent = 'window.__YCC_SHARE__=' + payload + ';';
+    var body = clone.querySelector('body');
+    body.insertBefore(inject, body.firstChild);
+
+    var html = '<!DOCTYPE html>\n' + clone.outerHTML;
+    var name = state.event.replace(/[\\/:*?"<>|\s]+/g, '_') + '-成绩网页-' + dateStamp() + '.html';
+    downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), name);
+    toast('已导出成绩网页，可直接发给别人');
+  }
+
+  function importJSON(file) {    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var d = JSON.parse(String(reader.result));
+        if (!d || !Array.isArray(d.teams)) throw new Error('bad');
+        state.event = d.event || DEFAULT_EVENT;
+        state.teams = d.teams.map(normalizeTeam);
+        renderAll();
+        flushSave();
+        toast('已导入 ' + state.teams.length + ' 支队伍');
+        switchTab('score');
+      } catch (e) {
+        toast('文件格式不正确，导入失败');
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  function exampleData() {
+    var t1 = normalizeTeam({
+      name: '圆车一队', hiddenCore: true, deaths: 0, hpTier: 'half', layers: 4260,
+      status: 'final', timeText: '19:52', leaks: 0, bansUsed: 0, hall: 2,
+      picks: [true, false, true, true, false, false, false],
+      enemy: [2, 1, 0, 1, 0, 2, 1, 0, 1, 0, 0],
+      equip: [true, true, false, false, false], threeBounty: true,
+      k1: [true, false, false, false, false, false, false], k2: [false, false, false, true, false, false],
+      solo: { enabled: true, beacon: true, broadcast: 80, leaks: 0, cover: 50, rounds: 11 }
+    });
+    var t2 = normalizeTeam({
+      name: '深夜车队', hiddenCore: true, deaths: 1, hpTier: 'half', layers: 3520,
+      status: 'final', timeText: '21:37', leaks: 4, bansUsed: 1, hall: 3,
+      picks: [false, true, false, false, true, false, false], overlap: true,
+      enemy: [1, 2, 1, 0, 0, 1, 0, 1, 2, 1, 0],
+      equip: [false, false, true, true, false], threeBounty: false,
+      k1: [false, true, true, false, false, false, false], k2: [true, false, false, false, false, false],
+      solo: { enabled: true, beacon: false, broadcast: 50, leaks: 3, cover: 80, rounds: 9 }
+    });
+    var t3 = normalizeTeam({
+      name: '蓝调协议', hiddenCore: true, deaths: 2, hpTier: 'third', layers: 2880,
+      status: 'final', timeText: '23:05', leaks: 9, bansUsed: 2, hall: 1,
+      picks: [false, false, false, false, false, true, false],
+      enemy: [0, 1, 0, 2, 1, 0, 0, 1, 1, 0, 2],
+      equip: [false, false, false, false, true], threeBounty: true,
+      k1: [false, false, false, true, true, false, false], k2: [false, true, false, false, false, false],
+      solo: { enabled: false, beacon: false, broadcast: 0, leaks: '', cover: 0, rounds: 0 }
+    });
+    var t4 = normalizeTeam({
+      name: '临时工小队', hiddenCore: false, deaths: 0, hpTier: 'full', layers: 5100,
+      status: 'temp', timeText: '26:40', leaks: 13, bansUsed: 0, hall: 2,
+      picks: [true, true, true, false, true, true, false],
+      enemy: [1, 0, 1, 1, 2, 1, 0, 0, 1, 0, 1],
+      equip: [true, false, false, false, false], threeBounty: false,
+      k1: [false, false, false, false, false, true, true], k2: [false, false, true, false, false, false],
+      solo: { enabled: true, beacon: true, broadcast: 20, leaks: 6, cover: 1, rounds: 7 }
+    });
+    var t5 = normalizeTeam({
+      name: '最后一班', hiddenCore: false, deaths: 4, hpTier: 'third', layers: 0,
+      status: 'dead', round: '9', leaks: 18, bansUsed: 3, hall: 4,
+      picks: [false, false, false, true, false, false, false],
+      enemy: [0, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0],
+      equip: [false, true, false, false, false], threeBounty: false,
+      solo: { enabled: false, beacon: false, broadcast: 0, leaks: '', cover: 0, rounds: 0 }
+    });
+    state.teams = [t1, t2, t3, t4, t5];
+    renderAll();
+    flushSave();
+    switchTab('score');
+    toast('已载入示例数据');
+  }
+
+  function resetAll() {
+    if (!confirm('清空全部队伍和成绩？建议先导出备份。')) return;
+    state.teams = [newTeam('队伍 1'), newTeam('队伍 2'), newTeam('队伍 3'), newTeam('队伍 4')];
+    state.event = DEFAULT_EVENT;
+    renderAll();
+    flushSave();
+    toast('已清空');
+  }
+
+  function switchTab(name) {
+    $$('.tab').forEach(function (b) { b.classList.toggle('active', b.dataset.tab === name); });
+    $$('.tab-panel').forEach(function (p) { p.hidden = p.id !== 'tab-' + name; });
+    if (name === 'rank') renderDynamic();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /* ============================================================
+     初始化
+     ============================================================ */
+  function loadFromHash() {
+    var m = location.hash.match(/[#&]d=([A-Za-z0-9\-_]+)/);
+    if (!m) return false;
+    try {
+      var d = unpackData(decPayload(m[1]));
+      state.event = d.event || DEFAULT_EVENT;
+      state.teams = d.teams.map(normalizeTeam);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function boot() {
+    teamsEl = $('#teams');
+    emptyEl = $('#emptyState');
+
+    var fromShare = false;
+    var embedded = window.__YCC_SHARE__;
+    if (embedded && Array.isArray(embedded.teams)) {
+      state.event = embedded.event || DEFAULT_EVENT;
+      state.teams = embedded.teams.map(normalizeTeam);
+      fromShare = true;
+    } else {
+      fromShare = loadFromHash();
+      if (!fromShare) {
+        var saved = loadLocal();
+        if (saved) {
+          state.event = saved.event;
+          state.teams = saved.teams;
+        }
+      }
+    }
+    if (!state.teams.length) {
+      state.teams = [newTeam('队伍 1'), newTeam('队伍 2'), newTeam('队伍 3'), newTeam('队伍 4')];
+    }
+
+    renderAll();
+    updateShareLink();
+    if (fromShare) {
+      var si = $('#saveInfo');
+      if (si) si.textContent = '分享数据（编辑后保存到本机）';
+    } else {
+      flushSave();
+    }
+
+    $$('.tab').forEach(function (b) {
+      b.addEventListener('click', function () { switchTab(b.dataset.tab); });
+    });
+    $('#rankBtn').addEventListener('click', function () { switchTab('rank'); });
+    $('#shareBtn').addEventListener('click', function () {
+      switchTab('data');
+      var el = $('#shareLink');
+      if (el) { el.select(); copyText(el.value, '分享链接已复制'); }
+    });
+
+    teamsEl.addEventListener('click', onTeamsClick);
+    teamsEl.addEventListener('input', onTeamsInput);
+    teamsEl.addEventListener('change', onTeamsChange);
+
+    $('#addTeam').addEventListener('click', function () { addTeam(); });
+
+    $('#printBtn').addEventListener('click', function () { window.print(); });
+
+    $('#copyLink').addEventListener('click', function () {
+      copyText($('#shareLink').value, '分享链接已复制');
+    });
+    $('#copyText').addEventListener('click', function () {
+      copyText($('#scoreText').value, '成绩文本已复制');
+    });
+
+    $('#exportJson').addEventListener('click', exportJSON);
+    $('#exportHtml').addEventListener('click', exportHTML);
+    $('#importJson').addEventListener('click', function () { $('#fileInput').click(); });
+    $('#fileInput').addEventListener('change', function (e) {
+      var f = e.target.files && e.target.files[0];
+      if (f) importJSON(f);
+      e.target.value = '';
+    });
+    $('#exampleBtn').addEventListener('click', function () {
+      if (state.teams.length && !confirm('载入示例会覆盖当前队伍，继续？')) return;
+      exampleData();
+    });
+    $('#resetBtn').addEventListener('click', resetAll);
+
+    $('#eventName').addEventListener('input', function () {
+      state.event = this.value.slice(0, 40) || DEFAULT_EVENT;
+      save();
+      renderText(computeAll().board);
+    });
+
+    window.addEventListener('beforeunload', function () {
+      if (!dirty) return;
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, event: state.event, teams: state.teams })); } catch (e) { /* ignore */ }
+    });
+
+    if (fromShare) toast('已载入分享的成绩数据');
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})();
+</script>
+</body>
+</html>
